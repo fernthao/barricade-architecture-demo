@@ -1,6 +1,9 @@
+package roamingcollection;
+
 import java.util.*;
 
 // Can change to cover test cases for bugged program
+// make this fail intentionally (expected unexpected behaviour)
 public final class RoamingMap<K extends Comparable<K>, V> extends TreeMap<K, V> {
 
     private final Map<K, V> map;

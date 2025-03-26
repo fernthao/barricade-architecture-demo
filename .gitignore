@@ -21,3 +21,6 @@ src/lib/*
 report/*
 doc/*
 build/*
+
+# Ignore draft files
+drafts/*

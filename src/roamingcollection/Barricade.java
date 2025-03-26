@@ -1,23 +1,33 @@
+package roamingcollection;
+
 import java.util.*;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-// May contain bug(s)
+// May contain bug(s) 7-8 bugs in total
 public class Barricade {
 
     record StateRecoveryOptional<V>(V value, Exception exception) {}
 
     private static final Logger logger = Logger.getLogger(Barricade.class.getName());
 
+    // Check the get method
     final static <K extends Comparable<K>, V> StateRecoveryOptional<V> getWithStateVar(RoamingMap<K, V> roamingMap, K key) {
+        // Validate inputs
         Objects.requireNonNull(roamingMap);
         Objects.requireNonNull(key);
+
+        //  Copy roamingMap to a TreeMap
         Map<K, V> copy = new TreeMap<>();
         copy.putAll(roamingMap);
+
+        // Extract a Set of key-value pairs from the map copy
         Set<Map.Entry<K, V>> entrySetBefore = copy.entrySet();
         V prevValue = entrySetBefore.stream().filter(entry -> Objects.equals(entry.getKey(), key)).map(Map.Entry::getValue).findFirst().orElse(null);
         V value = roamingMap.get(key);
         Set<Map.Entry<K, V>> entrySetAfter = correctEntrySet(roamingMap);
+
+        // Check 
         if (!Objects.equals(entrySetBefore, entrySetAfter)) {
             throw new RuntimeException("get method of RoamingMap operated incorrectly");
         }
@@ -28,6 +38,7 @@ public class Barricade {
         return new StateRecoveryOptional<>(value, null);
     }
 
+    // Check the size method 
     final static <K extends Comparable<K>, V> int correctSize(RoamingMap<K, V> roamingMap) {
         Objects.requireNonNull(roamingMap);
         int prevSize = Collections.unmodifiableNavigableMap(roamingMap).size();
@@ -44,6 +55,7 @@ public class Barricade {
         return prevSize;
     }
 
+    // Check the put method
     final static <K extends Comparable<K>, V> StateRecoveryOptional<V> putWithStateVar(RoamingMap<K, V> roamingMap, K key, V value) {
         Objects.requireNonNull(roamingMap);
         Objects.requireNonNull(key);
@@ -61,14 +73,17 @@ public class Barricade {
         }
     }
 
+    // Returns an unmodifiable Set of keys from the given RoamingMap
     final static <K extends Comparable<K>, V> Set<K> correctKeySet(RoamingMap<K, V> roamingMap) {
         return Collections.unmodifiableMap(Objects.requireNonNull(roamingMap)).keySet();
     }
 
+    // Returns an unmodifiable Set of key-value pairs from the given RoamingMap
     final static <K extends Comparable<K>, V> Set<Map.Entry<K, V>> correctEntrySet(RoamingMap<K, V> roamingMap) {
         return Collections.unmodifiableMap(Objects.requireNonNull(roamingMap)).entrySet();
     }
 
+    // Check toString 
     final static <K extends Comparable<K>, V> String correctStringRepresentation(RoamingMap<K, V> roamingMap) {
         Objects.requireNonNull(roamingMap);
         Map<K, V> copy = new TreeMap<>();
