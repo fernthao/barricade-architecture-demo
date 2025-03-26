@@ -199,6 +199,7 @@ public final class MatrixMap<T> {
      * @return the matrix with rows and columns as number of rows and number of columns respectively and values determined by valueMapper
      * @param <S> the generic type
      */
+    // TODO test buildMatrix
     private static <S> RoamingMap<Indexes, S> buildMatrix(int rows, int columns, Function<Indexes, S> valueMapper) {
         int rowsNumber = InvalidLengthException.requireNonEmpty(InvalidLengthException.Cause.ROW, rows);
         int columnsNumber = InvalidLengthException.requireNonEmpty(InvalidLengthException.Cause.COLUMN, columns);
