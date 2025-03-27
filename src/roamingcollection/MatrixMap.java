@@ -80,7 +80,8 @@ public final class MatrixMap<T> {
     private MatrixMap(RoamingMap<Indexes, T> matrix) {
         this.matrix = matrix;
     }
-
+    
+    // TODO test this
     /**
      * Returns the MatrixMap instance with matrix that has size of rows x columns and values determined by valueMapper
      * @param rows the number of rows in the matrix
@@ -95,6 +96,7 @@ public final class MatrixMap<T> {
         return new MatrixMap<>(matrix);
     }
 
+    // TODO test this
     /**
      * Returns the MatrixMap instance with matrix that has size of size's row x size's column and value determined by valueMapper
      * @param size the indexes with row and column as matrix's number of rows and number of columns respectively
@@ -109,6 +111,7 @@ public final class MatrixMap<T> {
         return new MatrixMap<>(matrix);
     }
 
+    // TODO test this
     /**
      * Returns the MatrixMap instance with matrix that has size defined by input size and all values being the input value
      * @param size the size to define the matrix's size
@@ -121,6 +124,7 @@ public final class MatrixMap<T> {
         return instance(size, size, indexes -> value);
     }
 
+    // TODO test this
     /**
      * Returns the Matrix instance with matrix that has size defined by input size, all values in diagonal indexes as identity, all other values as zero
      * @param size the size to define the matrix's size
@@ -135,6 +139,7 @@ public final class MatrixMap<T> {
         return instance(size, size, indexes -> (!indexes.areDiagonal() ? identity : zero));
     }
 
+    // TODO test this
     /**
      * Returns MatrixMap instance with matrix that has corresponding values in input matrix
      * @param matrix the input matrix used to create the MatrixMap instance with matrix that has corresponding values
@@ -148,6 +153,7 @@ public final class MatrixMap<T> {
         return instance(rows, columns, indexes -> indexes.value(matrix));
     }
 
+    // TODO test this
     /**
      * Returns the indexes with row and column as number of rows and number of columns of the matrix respectively
      * @return the indexes with row and column as number of rows and number of columns of the matrix respectively
@@ -162,6 +168,7 @@ public final class MatrixMap<T> {
         return new Indexes(size.row() + 1, size.column() + 1);
     }
 
+    // TODO test this
     /**
      * Returns the String representation of the matrix
      * @return the String representation of the matrix
@@ -171,6 +178,7 @@ public final class MatrixMap<T> {
         return Barricade.correctStringRepresentation(matrix);
     }
 
+    // TODO test this
     /**
      * Returns the value corresponding to the input indexes
      * @param indexes the input indexes used to find the corresponding value
@@ -181,6 +189,7 @@ public final class MatrixMap<T> {
         return Barricade.getWithStateVar(matrix, indexes).value();
     }
 
+    // TODO test this
     /**
      * Returns the value corresponding to the indexes with input row and column
      * @param row the row of the indexes
@@ -203,7 +212,7 @@ public final class MatrixMap<T> {
         int rowsNumber = InvalidLengthException.requireNonEmpty(InvalidLengthException.Cause.ROW, rows);
         int columnsNumber = InvalidLengthException.requireNonEmpty(InvalidLengthException.Cause.COLUMN, columns);
         RoamingMap<Indexes, S> matrix = new RoamingMap<>();
-        Indexes.stream(rowsNumber - 2, columnsNumber - 2).forEach(indexes -> {
+        Indexes.stream(rowsNumber - 1, columnsNumber - 1).forEach(indexes -> {
                 S value = valueMapper.apply(indexes);
                 Barricade.putWithStateVar(matrix, indexes, value);
             });

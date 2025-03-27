@@ -3,7 +3,6 @@ package roamingcollection;
 import java.util.*;
 
 // Can change to cover test cases for bugged program
-// make this fail intentionally (expected unexpected behaviour)
 public class RoamingMap<K extends Comparable<K>, V> extends TreeMap<K, V> {
 
     private final Map<K, V> map;
@@ -15,12 +14,8 @@ public class RoamingMap<K extends Comparable<K>, V> extends TreeMap<K, V> {
     @Override
     public V get(Object key) {
         Objects.requireNonNull(key);
-        return map.get(key);
-    }
-
-    public V get(Integer key) {
-        Objects.requireNonNull(key);
-        return map.get(key);
+        V value = map.get(key);
+        return value;
     }
 
     @Override
@@ -33,6 +28,12 @@ public class RoamingMap<K extends Comparable<K>, V> extends TreeMap<K, V> {
         Objects.requireNonNull(key);
         Objects.requireNonNull(value);
         return map.put(key, value);
+    }
+
+    @Override
+    public V remove(Object key) {
+        Objects.requireNonNull(key);
+        return map.remove(key);
     }
 
     @Override

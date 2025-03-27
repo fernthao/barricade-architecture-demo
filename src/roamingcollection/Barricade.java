@@ -4,7 +4,6 @@ import java.util.*;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-// May contain 7-8 bugs in total
 public class Barricade {
 
     record StateRecoveryOptional<V>(V value, Exception exception) {}
@@ -30,19 +29,26 @@ public class Barricade {
         // Use the roamingMap get method
         V value = roamingMap.get(key);
 
+        // If not found, return null
+        if (prevValue == value && value == null) {
+            return new StateRecoveryOptional<>(null, null);
+        }
+
         // Extract a Set of key-value pairs from the roamingMap (after using get method)
         Set<Map.Entry<K, V>> entrySetAfter = correctEntrySet(roamingMap);
 
         // Check if entry set is modified by the get method. It is not supposed to.
         if (!Objects.equals(entrySetBefore, entrySetAfter)) {
-            throw new RuntimeException("get method of RoamingMap operated incorrectly");
+            logger.log(Level.WARNING, "get method of RoamingMap operated incorrectly; correct value was used instead");
+            return new StateRecoveryOptional<>(prevValue, null);
         }
 
         // Check if get gets the same value as TreeMap
-        if (Objects.equals(prevValue, value)) {
+        if (!Objects.equals(prevValue, value)) {
             logger.log(Level.WARNING, "get method of RoamingMap returned incorrect value; correct value was used instead");
             return new StateRecoveryOptional<>(prevValue, null);
         }
+
         return new StateRecoveryOptional<>(value, null);
     }
 
@@ -50,11 +56,10 @@ public class Barricade {
     final static <K extends Comparable<K>, V> int correctSize(RoamingMap<K, V> roamingMap) {
         Objects.requireNonNull(roamingMap);
 
-        // Save the previous size
-        int prevSize = Collections.unmodifiableNavigableMap(roamingMap).size();
+        // Deep copy of entries before any operations
+        Set<Map.Entry<K, V>> entrySetBefore = new HashSet<>(correctEntrySet(roamingMap));
 
-        // Set of entries in roamingMap before using size method
-        Set<Map.Entry<K, V>> entrySetBefore = correctEntrySet(roamingMap);
+        int prevSize = entrySetBefore.size();
 
         // Use the roamingMap size method
         int size = roamingMap.size();
@@ -70,9 +75,9 @@ public class Barricade {
         // roamingMap size() method should return the same thing as NavigableMap size()
         if (size != prevSize) {
             logger.log(Level.WARNING, "size method of RoamingMap returned incorrect value; correct value was used instead");
-            return size;
+            return prevSize;
         }
-        return prevSize;
+        return size;
     }
 
     // Check the put method
@@ -89,7 +94,7 @@ public class Barricade {
         // Set of entries in the treeMap (after TreeMap put())
         Set<Map.Entry<K, V>> prevRoamingSet = copy.entrySet();
 
-        // Use the roamingMap put method
+        // Use the roamingMap put method, return last value associated with the key
         V lastValue = roamingMap.put(key, value);
 
         // Value of the key that just got put in the Map
@@ -126,7 +131,7 @@ public class Barricade {
         String prevRepresentation = copy.toString();
 
         // Entry set before roamingMap toString()
-        Set<Map.Entry<K, V>> roamingSetBefore = correctEntrySet(roamingMap);
+        Set<Map.Entry<K, V>> roamingSetBefore = copy.entrySet();
 
         // Use roamingMap toString()
         String representation = roamingMap.toString();
@@ -134,7 +139,7 @@ public class Barricade {
         // Entry set after roamingMap toString()
         Set<Map.Entry<K, V>> roamingSetAfter = correctEntrySet(roamingMap);
 
-        // Check that entry set is not effected
+        // Check that entry set is not affected
         if (!Objects.equals(roamingSetBefore, roamingSetAfter)) {
             throw new RuntimeException("toString method of RoamingMap operated incorrectly");
         }
@@ -142,6 +147,7 @@ public class Barricade {
         // Check that string representation is same as the TreeMap one
         if (!Objects.equals(prevRepresentation, representation)) {
             logger.log(Level.WARNING, "toString method of RoamingMap returned incorrect value; correct value was used instead");
+            return prevRepresentation;
         }
         return representation;
     }
