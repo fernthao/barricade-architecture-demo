@@ -190,6 +190,18 @@ public class MatrixMapTest {
         assertEquals(3, size.row());
         assertEquals(3, size.column());
     }
+ 
+     // Test for single element matrix
+     @Test
+     public void size_shouldReturnOneForSingleElementMatrix() {
+         Integer[][] singleElementMatrix = {{1}};
+         MatrixMap<Integer> matrix = MatrixMap.from(singleElementMatrix);
+         
+         Indexes size = matrix.size();
+         
+         assertEquals(1, size.row());
+         assertEquals(1, size.column());
+     }
 
     // Test cases for value()
     @Test

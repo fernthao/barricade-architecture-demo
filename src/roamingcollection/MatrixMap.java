@@ -3,7 +3,6 @@ package roamingcollection;
 import java.util.*;
 import java.util.function.Function;
 
-// May contain bug(s)
 public final class MatrixMap<T> {
 
     /**
@@ -81,7 +80,6 @@ public final class MatrixMap<T> {
         this.matrix = matrix;
     }
     
-    // TODO test this
     /**
      * Returns the MatrixMap instance with matrix that has size of rows x columns and values determined by valueMapper
      * @param rows the number of rows in the matrix
@@ -155,9 +153,6 @@ public final class MatrixMap<T> {
      */
     public Indexes size() {
         Iterator<Indexes> iterator = Barricade.correctKeySet(matrix).iterator();
-        if (!iterator.hasNext()) {
-            return new Indexes(0, 0);
-        }
         Indexes size = iterator.next();
         while(iterator.hasNext()) {
             Indexes currentIndex = iterator.next();
@@ -218,4 +213,6 @@ public final class MatrixMap<T> {
             return buildMatrix(rows, columns, valueMapper);
         }
     }
+
+
 }
