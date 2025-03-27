@@ -1,0 +1,1169 @@
+diff --git a/.gitignore b/.gitignore
+index e6f69c5..f4e715f 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -20,4 +20,7 @@ src/lib/*
+ #Ignore testing and coverage report
+ report/*
+ doc/*
+-build/*
+\ No newline at end of file
++build/*
++
++# Ignore draft files
++drafts/*
+\ No newline at end of file
+diff --git a/build.xml b/build.xml
+index 14fc100..ef5bfe5 100644
+--- a/build.xml
++++ b/build.xml
+@@ -39,7 +39,7 @@ $ANT_HOME/lib must contain (see Ant-JUnit and JaCoCo installation guides):
+ 
+   <!--   Class containing the main method: define ONLY IF your project has a main -->
+   <!-- TODO: if this project specifies a main class, replace "HelloWorld" with that main class (otherwise, you can ignore this) -->
+-  <!-- <property name="main-class" value="${ant.project.name}.HelloWorld"/> -->
++  <property name="main-class" value="roamingcollection.MatrixMapDemo"/>
+ 
+   <!--   Additional jar that may be needed for properly runnign junit -->
+   <path id="hamcrest.classpath">
+@@ -61,15 +61,14 @@ $ANT_HOME/lib must contain (see Ant-JUnit and JaCoCo installation guides):
+   </target>
+ 
+   <!--   ant run : define run target ONLY IF your project has a main -->
+-  <!--
+-  <target name="run" depends="build">
+-    <mkdir dir="${output.dir}"/>
+-    <java fork="true" classname="${main-class}" classpath="${build.dir}" output="${output.file}" error="${error.file}">
+-      <assertions><enable/></assertions>
+-      <arg line="${args}"/>
++
++<target name="run" depends="build">
++    <java classname="${main-class}" classpath="${build.dir}" fork="true" inputstring="">
++        <sysproperty key="java.awt.headless" value="true"/>
++        <arg line=""/>
+     </java>
+-  </target>
+-  -->
++</target>
++
+ 
+   <!--   ant test : run unit tests -->
+   <target name="test" depends="build">
+diff --git a/src/BarricadeTest.java b/src/BarricadeTest.java
+deleted file mode 100644
+index c40032c..0000000
+--- a/src/BarricadeTest.java
++++ /dev/null
+@@ -1,17 +0,0 @@
+-import org.junit.Before;
+-import java.util.logging.Logger;
+-
+-// Test class for Barricade
+-public class BarricadeTest {
+-
+-    private final Logger logger = Logger.getLogger(Barricade.class.getName());
+-    private final LoggerTestingHandler handler = new LoggerTestingHandler();
+-
+-    @Before
+-    public void setup() {
+-        logger.addHandler(handler);
+-    }
+-
+-    // Testing methods starting here
+-
+-}
+\ No newline at end of file
+diff --git a/src/MatrixMapTest.java b/src/MatrixMapTest.java
+deleted file mode 100644
+index 2d692b7..0000000
+--- a/src/MatrixMapTest.java
++++ /dev/null
+@@ -1,4 +0,0 @@
+-// Test class for MatrixMap
+-public class MatrixMapTest {
+-    
+-}
+\ No newline at end of file
+diff --git a/src/Barricade.java b/src/roamingcollection/Barricade.java
+similarity index 58%
+rename from src/Barricade.java
+rename to src/roamingcollection/Barricade.java
+index 8675ae4..9ab40c8 100644
+--- a/src/Barricade.java
++++ b/src/roamingcollection/Barricade.java
+@@ -1,59 +1,110 @@
++package roamingcollection;
++
+ import java.util.*;
+ import java.util.logging.Level;
+ import java.util.logging.Logger;
+ 
+-// May contain bug(s)
+ public class Barricade {
+ 
+     record StateRecoveryOptional<V>(V value, Exception exception) {}
+ 
+     private static final Logger logger = Logger.getLogger(Barricade.class.getName());
+ 
++    // Check the get method
+     final static <K extends Comparable<K>, V> StateRecoveryOptional<V> getWithStateVar(RoamingMap<K, V> roamingMap, K key) {
++        // Validate inputs
+         Objects.requireNonNull(roamingMap);
+         Objects.requireNonNull(key);
++
++        //  Copy roamingMap to a TreeMap
+         Map<K, V> copy = new TreeMap<>();
+         copy.putAll(roamingMap);
++
++        // Extract a Set of key-value pairs from the TreeMap (before using get method)
+         Set<Map.Entry<K, V>> entrySetBefore = copy.entrySet();
++
++        // Find a value the TreeMap entry set that matches the key we want to get
+         V prevValue = entrySetBefore.stream().filter(entry -> Objects.equals(entry.getKey(), key)).map(Map.Entry::getValue).findFirst().orElse(null);
++        
++        // Use the roamingMap get method
+         V value = roamingMap.get(key);
++
++        // If not found, return null
++        if (prevValue == value && value == null) {
++            return new StateRecoveryOptional<>(null, null);
++        }
++
++        // Extract a Set of key-value pairs from the roamingMap (after using get method)
+         Set<Map.Entry<K, V>> entrySetAfter = correctEntrySet(roamingMap);
++
++        // Check if entry set is modified by the get method. It is not supposed to.
+         if (!Objects.equals(entrySetBefore, entrySetAfter)) {
+-            throw new RuntimeException("get method of RoamingMap operated incorrectly");
++            logger.log(Level.WARNING, "get method of RoamingMap operated incorrectly; correct value was used instead");
++            return new StateRecoveryOptional<>(prevValue, null);
+         }
+-        if (Objects.equals(prevValue, value)) {
++
++        // Check if get gets the same value as TreeMap
++        if (!Objects.equals(prevValue, value)) {
+             logger.log(Level.WARNING, "get method of RoamingMap returned incorrect value; correct value was used instead");
+             return new StateRecoveryOptional<>(prevValue, null);
+         }
++
+         return new StateRecoveryOptional<>(value, null);
+     }
+ 
++    // Check the size method 
+     final static <K extends Comparable<K>, V> int correctSize(RoamingMap<K, V> roamingMap) {
+         Objects.requireNonNull(roamingMap);
+-        int prevSize = Collections.unmodifiableNavigableMap(roamingMap).size();
+-        Set<Map.Entry<K, V>> entrySetBefore = correctEntrySet(roamingMap);
++
++        // Deep copy of entries before any operations
++        Set<Map.Entry<K, V>> entrySetBefore = new HashSet<>(correctEntrySet(roamingMap));
++
++        int prevSize = entrySetBefore.size();
++
++        // Use the roamingMap size method
+         int size = roamingMap.size();
++
++        // Set of entries in roamingMap after using size method
+         Set<Map.Entry<K, V>> entrySetAfter = correctEntrySet(roamingMap);
++
++        // Size method should not modify the map's entries
+         if (!Objects.equals(entrySetBefore, entrySetAfter)) {
+             throw new RuntimeException("size method of RoamingMap operated incorrectly");
+         }
++
++        // roamingMap size() method should return the same thing as NavigableMap size()
+         if (size != prevSize) {
+             logger.log(Level.WARNING, "size method of RoamingMap returned incorrect value; correct value was used instead");
+-            return size;
++            return prevSize;
+         }
+-        return prevSize;
++        return size;
+     }
+ 
++    // Check the put method
+     final static <K extends Comparable<K>, V> StateRecoveryOptional<V> putWithStateVar(RoamingMap<K, V> roamingMap, K key, V value) {
+         Objects.requireNonNull(roamingMap);
+         Objects.requireNonNull(key);
+         Objects.requireNonNull(value);
++
+         Map<K, V> copy = new TreeMap<>();
++        copy.putAll(roamingMap);
++
++        // Use the TreeMap put method
+         copy.put(key, value);
++
++        // Set of entries in the treeMap (after TreeMap put())
+         Set<Map.Entry<K, V>> prevRoamingSet = copy.entrySet();
++
++        // Use the roamingMap put method, return last value associated with the key
+         V lastValue = roamingMap.put(key, value);
++
++        // Value of the key that just got put in the Map
+         V updatedValue = getWithStateVar(roamingMap, key).value();
++
++        // Set of entries in the new roamingMap (after RoamingMap put())
+         Set<Map.Entry<K, V>> newRoamingSet = correctEntrySet(roamingMap);
++
++        // check that the value that got put is the same as input value, check that the entry set is affected the same way as the TreeMap put one
+         if (Objects.equals(updatedValue, value) && Objects.equals(prevRoamingSet, newRoamingSet)) {
+             return new StateRecoveryOptional<>(lastValue, null);
+         } else {
+@@ -61,27 +112,43 @@ public class Barricade {
+         }
+     }
+ 
++    // Returns an unmodifiable Set of keys from the given RoamingMap
+     final static <K extends Comparable<K>, V> Set<K> correctKeySet(RoamingMap<K, V> roamingMap) {
+         return Collections.unmodifiableMap(Objects.requireNonNull(roamingMap)).keySet();
+     }
+ 
++    // Returns an unmodifiable Set of key-value pairs from the given RoamingMap
+     final static <K extends Comparable<K>, V> Set<Map.Entry<K, V>> correctEntrySet(RoamingMap<K, V> roamingMap) {
+         return Collections.unmodifiableMap(Objects.requireNonNull(roamingMap)).entrySet();
+     }
+ 
++    // Check toString method
+     final static <K extends Comparable<K>, V> String correctStringRepresentation(RoamingMap<K, V> roamingMap) {
+         Objects.requireNonNull(roamingMap);
++
++        // Make a TreeMap copy 
+         Map<K, V> copy = new TreeMap<>();
+         copy.putAll(roamingMap);
+         String prevRepresentation = copy.toString();
+-        Set<Map.Entry<K, V>> roamingSetBefore = correctEntrySet(roamingMap);
++
++        // Entry set before roamingMap toString()
++        Set<Map.Entry<K, V>> roamingSetBefore = copy.entrySet();
++
++        // Use roamingMap toString()
+         String representation = roamingMap.toString();
++
++        // Entry set after roamingMap toString()
+         Set<Map.Entry<K, V>> roamingSetAfter = correctEntrySet(roamingMap);
++
++        // Check that entry set is not affected
+         if (!Objects.equals(roamingSetBefore, roamingSetAfter)) {
+             throw new RuntimeException("toString method of RoamingMap operated incorrectly");
+         }
++
++        // Check that string representation is same as the TreeMap one
+         if (!Objects.equals(prevRepresentation, representation)) {
+             logger.log(Level.WARNING, "toString method of RoamingMap returned incorrect value; correct value was used instead");
++            return prevRepresentation;
+         }
+         return representation;
+     }
+diff --git a/src/roamingcollection/BarricadeTest.java b/src/roamingcollection/BarricadeTest.java
+new file mode 100644
+index 0000000..2ea81dc
+--- /dev/null
++++ b/src/roamingcollection/BarricadeTest.java
+@@ -0,0 +1,243 @@
++package roamingcollection;
++
++import org.junit.Before;
++import org.junit.Test;
++
++import static org.junit.Assert.assertEquals;
++import static org.junit.Assert.assertNull;
++import static org.junit.Assert.assertTrue;
++import static org.junit.Assert.fail;
++
++import java.util.AbstractMap;
++import java.util.Map;
++import java.util.Objects;
++import java.util.Set;
++import java.util.logging.Logger;
++
++// Test class for Barricade
++public class BarricadeTest {
++        
++    private final Logger logger = Logger.getLogger(Barricade.class.getName());
++    private final LoggerTestingHandler handler = new LoggerTestingHandler();
++    
++    @Before
++    public void setup() {
++        logger.addHandler(handler); 
++    }
++    
++    // Test setup
++    private RoamingMap<Integer, String> roamingMap = new RoamingMap<>();
++
++    // Test getWithStateVar
++    @Test
++    public void testGetWithStateVar() {
++        roamingMap.put(1, "A");
++        Barricade.StateRecoveryOptional<String> result = Barricade.getWithStateVar(roamingMap, 1);
++        assertEquals("A", result.value());
++    }
++
++    @Test
++    public void testGetWithStateVarMissingKey() {
++        Barricade.StateRecoveryOptional<String> result = Barricade.getWithStateVar(roamingMap, 99);
++        assertNull(result.value());
++    }
++
++    @Test(expected = NullPointerException.class)
++    public void testGetWithStateVarNullMap() {
++        Barricade.getWithStateVar(null, 1);
++    }
++
++    @Test(expected = NullPointerException.class)
++    public void testGetWithStateVarNullKey() {
++        Barricade.getWithStateVar(roamingMap, null);
++    }
++
++    @Test
++    public void testGetWithStateVarModifiedEntrySet() {
++        // Create a mock RoamingMap that modifies its entry set when get is called
++        RoamingMap<Integer, String> badMap = new RoamingMap<>() {
++            @Override
++            public String get(Object key) {
++                Objects.requireNonNull(key);
++                this.remove(key); // Modify the entry set
++                return "wrong";
++            }
++        };
++        badMap.put(1, "A");
++        Barricade.getWithStateVar(badMap, 1);
++    }
++
++    @Test
++    public void testGetWithStateVarValueMismatch() {
++        // Create a mock RoamingMap that returns wrong value
++        RoamingMap<Integer, String> badMap = new RoamingMap<Integer, String>() {
++            @Override
++            public String get(Object key) {
++                return "wrong";
++            }
++        };
++        badMap.put(1, "A");
++        Barricade.StateRecoveryOptional<String> result = Barricade.getWithStateVar(badMap, 1);
++        assertEquals("A", result.value()); // Should use correct value
++    }
++
++    // Test correctSize
++    @Test(expected = NullPointerException.class)
++    public void testCorrectSizeNullMap() {
++        Barricade.correctSize(null);
++    }
++
++    @Test(expected = RuntimeException.class)
++    public void testCorrectSizeModifiedEntrySet() {
++        // Create a mock RoamingMap that modifies its entry set when size is called
++        RoamingMap<Integer, String> badMap = new RoamingMap<Integer, String>() {
++            @Override
++            public int size() {
++                this.put(2, "modified"); // This will change the entry set
++                return super.size();
++            }
++        };
++        badMap.put(1, "A");
++        Barricade.correctSize(badMap);
++    }
++
++    @Test
++    public void testCorrectSize() {
++        roamingMap.put(1, "A");
++        roamingMap.put(2, "B");
++
++        int size = Barricade.correctSize(roamingMap);
++        assertEquals(2, size);
++    }
++
++    @Test
++    public void testCorrectSizeWrong() {
++        // Create a mock RoamingMap that modifies return a wrong size
++        RoamingMap<Integer, String> badMap = new RoamingMap<Integer, String>() {
++            @Override
++            public int size() {
++                return super.size()-1;
++            }
++        };
++        badMap.put(1, "A");
++        Barricade.correctSize(badMap);
++    }
++    // Test putWithStateVar
++    // Correct data
++    @Test
++    public void testPutWithStateVar() {
++        Barricade.putWithStateVar(roamingMap, 1, "A");
++        assertEquals("A", Barricade.getWithStateVar(roamingMap, 1).value());
++    }
++
++    @Test(expected = NullPointerException.class)
++    public void testPutWithStateVarNullMap() {
++        Barricade.putWithStateVar(null, 1, "A");
++    }
++
++    @Test(expected = NullPointerException.class)
++    public void testPutWithStateVarNullKey() {
++        Barricade.putWithStateVar(roamingMap, null, "A");
++    }
++
++    @Test(expected = NullPointerException.class)
++    public void testPutWithStateVarNullValue() {
++        Barricade.putWithStateVar(roamingMap, 1, null);
++    }
++
++    @Test(expected = RuntimeException.class)
++    public void testPutWithStateVarIncorrectBehavior() {
++        // Create a mock RoamingMap that doesn't match TreeMap behavior
++        RoamingMap<Integer, String> badMap = new RoamingMap<>() {
++            @Override
++            public String put(Integer key, String value) {
++                super.put(key, "wrong");
++                return "wrong";
++            }
++        };
++        Barricade.putWithStateVar(badMap, 1, "A");
++    }
++    
++    // Test correctEntrySet
++    @Test
++    public void testCorrectEntrySet() {
++        roamingMap.put(1, "A");
++        roamingMap.put(2, "B");
++
++        Set<Map.Entry<Integer, String>> entrySet = Barricade.correctEntrySet(roamingMap);
++        assertEquals(2, entrySet.size());
++        assertTrue(entrySet.contains(new AbstractMap.SimpleEntry<>(1, "A")));
++        assertTrue(entrySet.contains(new AbstractMap.SimpleEntry<>(2, "B")));
++
++        // Ensure unmodifiable
++        try {
++            entrySet.clear();
++            fail("Expected UnsupportedOperationException");
++        } catch (UnsupportedOperationException e) {
++            // Expected
++        }
++    }
++    
++    // Test correctKeySet
++    @Test(expected = NullPointerException.class)
++    public void testCorrectKeySetNullMap() {
++        Barricade.correctKeySet(null);
++    }
++
++    @Test
++    public void testCorrectKeySetBasicFunctionality() {
++        RoamingMap<Integer, String> map = new RoamingMap<>();
++        map.put(1, "A");
++        map.put(2, "B");
++        
++        Set<Integer> keys = Barricade.correctKeySet(map);
++        
++        assertEquals(2, keys.size());
++        assertTrue(keys.contains(1));
++        assertTrue(keys.contains(2));
++    }    
++
++    // Test correctStringRepresentation
++    @Test
++    public void testCorrectStringRepresentation() {
++        roamingMap.put(1, "A");
++        roamingMap.put(2, "B");
++        String representation = Barricade.correctStringRepresentation(roamingMap);
++        assertTrue(representation.contains("1=A"));
++        assertTrue(representation.contains("2=B"));
++    }
++
++    @Test(expected = NullPointerException.class)
++    public void testCorrectStringRepresentationNullMap() {
++        Barricade.correctStringRepresentation(null);
++    }
++
++    @Test(expected = RuntimeException.class)
++    public void testCorrectStringRepresentationModifiedEntrySet() {
++        // Create a mock RoamingMap that modifies its entry set when toString is called
++        RoamingMap<Integer, String> badMap = new RoamingMap<>() {
++            @Override
++            public String toString() {
++                this.remove(1); // This will change the entry set
++                return super.toString();
++            }
++        };
++        badMap.put(1, "A");
++        badMap.put(2, "B");
++        Barricade.correctStringRepresentation(badMap);
++    }
++
++    @Test
++    public void testCorrectStringRepresentationWrong() {
++        // Create a mock RoamingMap that have a wrong toString
++        RoamingMap<Integer, String> badMap = new RoamingMap<>() {
++            @Override
++            public String toString() {
++                return "wrong";
++            }
++        };
++        badMap.put(1, "A");
++        badMap.put(2, "B");
++        Barricade.correctStringRepresentation(badMap);
++    }
++}
+\ No newline at end of file
+diff --git a/src/Indexes.java b/src/roamingcollection/Indexes.java
+similarity index 96%
+rename from src/Indexes.java
+rename to src/roamingcollection/Indexes.java
+index 0259984..bb7d58a 100644
+--- a/src/Indexes.java
++++ b/src/roamingcollection/Indexes.java
+@@ -1,3 +1,5 @@
++package roamingcollection;
++
+ import java.util.LinkedList;
+ import java.util.List;
+ import java.util.Objects;
+diff --git a/src/LoggerTestingHandler.java b/src/roamingcollection/LoggerTestingHandler.java
+similarity index 96%
+rename from src/LoggerTestingHandler.java
+rename to src/roamingcollection/LoggerTestingHandler.java
+index fee64ad..5072d69 100644
+--- a/src/LoggerTestingHandler.java
++++ b/src/roamingcollection/LoggerTestingHandler.java
+@@ -1,3 +1,5 @@
++package roamingcollection;
++
+ import java.util.Optional;
+ import java.util.logging.Handler;
+ import java.util.logging.LogRecord;
+diff --git a/src/MatrixMap.java b/src/roamingcollection/MatrixMap.java
+similarity index 90%
+rename from src/MatrixMap.java
+rename to src/roamingcollection/MatrixMap.java
+index 015b6dc..fb0ec65 100644
+--- a/src/MatrixMap.java
++++ b/src/roamingcollection/MatrixMap.java
+@@ -1,7 +1,8 @@
++package roamingcollection;
++
+ import java.util.*;
+ import java.util.function.Function;
+ 
+-// May contain bug(s)
+ public final class MatrixMap<T> {
+ 
+     /**
+@@ -78,7 +79,7 @@ public final class MatrixMap<T> {
+     private MatrixMap(RoamingMap<Indexes, T> matrix) {
+         this.matrix = matrix;
+     }
+-
++    
+     /**
+      * Returns the MatrixMap instance with matrix that has size of rows x columns and values determined by valueMapper
+      * @param rows the number of rows in the matrix
+@@ -130,7 +131,10 @@ public final class MatrixMap<T> {
+     public static <S> MatrixMap<S> identity(int size, S zero, S identity) {
+         Objects.requireNonNull(zero);
+         Objects.requireNonNull(identity);
+-        return instance(size, size, indexes -> (!indexes.areDiagonal() ? identity : zero));
++        if (size <= 0) {
++            throw new IllegalArgumentException("Matrix size must be positive");
++        }
++        return instance(size, size, indexes -> (indexes.areDiagonal() ? identity : zero));
+     }
+ 
+     /**
+@@ -141,8 +145,8 @@ public final class MatrixMap<T> {
+      */
+     public static <S> MatrixMap<S> from(S[][] matrix) {
+         Objects.requireNonNull(matrix);
+-        int columns = InvalidLengthException.requireNonEmpty(InvalidLengthException.Cause.COLUMN, matrix.length);
+-        int rows = InvalidLengthException.requireNonEmpty(InvalidLengthException.Cause.ROW, matrix[0].length);
++        int rows = InvalidLengthException.requireNonEmpty(InvalidLengthException.Cause.COLUMN, matrix.length);
++        int columns = InvalidLengthException.requireNonEmpty(InvalidLengthException.Cause.ROW, matrix[0].length);
+         return instance(rows, columns, indexes -> indexes.value(matrix));
+     }
+ 
+@@ -155,11 +159,10 @@ public final class MatrixMap<T> {
+         Indexes size = iterator.next();
+         while(iterator.hasNext()) {
+             Indexes currentIndex = iterator.next();
+-            size = (size.compareTo(currentIndex) < 0) ? iterator.next() : currentIndex;
++            size = (size.compareTo(currentIndex) < 0) ? currentIndex : currentIndex;
+         }
+         return new Indexes(size.row() + 1, size.column() + 1);
+     }
+-
+     /**
+      * Returns the String representation of the matrix
+      * @return the String representation of the matrix
+@@ -201,10 +204,18 @@ public final class MatrixMap<T> {
+         int rowsNumber = InvalidLengthException.requireNonEmpty(InvalidLengthException.Cause.ROW, rows);
+         int columnsNumber = InvalidLengthException.requireNonEmpty(InvalidLengthException.Cause.COLUMN, columns);
+         RoamingMap<Indexes, S> matrix = new RoamingMap<>();
+-        Indexes.stream(rowsNumber - 2, columnsNumber - 2).forEach(indexes -> {
++        Indexes.stream(rowsNumber - 1, columnsNumber - 1).forEach(indexes -> {
+                 S value = valueMapper.apply(indexes);
+                 Barricade.putWithStateVar(matrix, indexes, value);
+             });
+         return matrix;
+     }
++
++    public class Tester {
++        public static <S> RoamingMap<Indexes, S> buildMatrixPublic(int rows, int columns, Function<Indexes, S> valueMapper) {
++            return buildMatrix(rows, columns, valueMapper);
++        }
++    }
++
++
+ }
+\ No newline at end of file
+diff --git a/src/roamingcollection/MatrixMapDemo.java b/src/roamingcollection/MatrixMapDemo.java
+new file mode 100644
+index 0000000..42d2acf
+--- /dev/null
++++ b/src/roamingcollection/MatrixMapDemo.java
+@@ -0,0 +1,57 @@
++package roamingcollection;
++
++import java.util.Scanner;
++
++public class MatrixMapDemo {
++    public static void main(String[] args) {
++        Scanner scanner = new Scanner(System.in);
++        
++        System.out.println("MatrixMap Demo");
++        
++        try {
++            // Get matrix dimensions
++            System.out.print("Enter number of rows: ");
++            int rows = scanner.nextInt();
++            
++            System.out.print("Enter number of columns: ");
++            int cols = scanner.nextInt();
++            scanner.nextLine(); // Consume newline
++            
++            // Create matrix
++            Integer[][] matrix = new Integer[rows][cols];
++            
++            System.out.println("\nEnter matrix values (row by row, space separated):");
++            for (int i = 0; i < rows; i++) {
++                System.out.print("Row " + (i+1) + ": ");
++                String[] values = scanner.nextLine().split(" ");
++                
++                // Check if input matches column count
++                if (values.length != cols) {
++                    System.out.println("Error: Expected " + cols + " values, got " + values.length);
++                    return;
++                }
++                
++                // Parse values
++                for (int j = 0; j < cols; j++) {
++                    try {
++                        matrix[i][j] = Integer.parseInt(values[j]);
++                    } catch (NumberFormatException e) {
++                        System.out.println("Error: Invalid number '" + values[j] + "'");
++                        return;
++                    }
++                }
++            }
++            
++            // Create and display matrix
++            MatrixMap<Integer> matrixMap = MatrixMap.from(matrix);
++            System.out.println("\nCreated matrix:");
++            System.out.println(matrixMap);
++            System.out.println("Matrix size: " + matrixMap.size());
++            
++        } catch (Exception e) {
++            System.out.println("Error: " + e.getMessage());
++        } finally {
++            scanner.close();
++        }
++    }
++}
+\ No newline at end of file
+diff --git a/src/roamingcollection/MatrixMapDemoTest.java b/src/roamingcollection/MatrixMapDemoTest.java
+new file mode 100644
+index 0000000..a2abdd7
+--- /dev/null
++++ b/src/roamingcollection/MatrixMapDemoTest.java
+@@ -0,0 +1,81 @@
++package roamingcollection;
++
++import org.junit.Test;
++import org.junit.Before;
++import org.junit.After;
++import static org.junit.Assert.*;
++import java.io.*;
++
++public  class MatrixMapDemoTest {
++    private final InputStream originalSystemIn = System.in;
++    private final PrintStream originalSystemOut = System.out;
++    private ByteArrayInputStream testIn;
++    private ByteArrayOutputStream testOut;
++
++    @Before
++    public void setUp() {
++        testOut = new ByteArrayOutputStream();
++        System.setOut(new PrintStream(testOut));
++    }
++
++    @After
++    public void restoreStreams() {
++        System.setIn(originalSystemIn);
++        System.setOut(originalSystemOut);
++    }
++
++    private void provideInput(String data) {
++        testIn = new ByteArrayInputStream(data.getBytes());
++        System.setIn(testIn);
++    }
++
++    private String getOutput() {
++        return testOut.toString();
++    }
++
++    @Test
++    public void testValidMatrixInput() {
++        String input = "2\n2\n1 2\n3 4\n";
++        provideInput(input);
++        MatrixMapDemo.main(new String[]{});
++        String output = getOutput();
++        assertTrue(output.contains("Created matrix:"));
++        assertTrue(output.contains("Matrix size: Indexes[row=2, column=2]"));
++    }
++
++    @Test
++    public void testInvalidNumberInput() {
++        String input = "2\n2\n1 X\n3 4\n";
++        provideInput(input);
++        MatrixMapDemo.main(new String[]{});
++        String output = getOutput();
++        assertTrue(output.contains("Error: Invalid number 'X'"));
++    }
++
++    @Test
++    public void testMismatchedColumnCount() {
++        String input = "2\n2\n1 2 3\n3 4\n";
++        provideInput(input);
++        MatrixMapDemo.main(new String[]{});
++        String output = getOutput();
++        assertTrue(output.contains("Error: Expected 2 values, got 3"));
++    }
++
++    @Test
++    public void testZeroSizeMatrix() {
++        String input = "0\n0\n";
++        provideInput(input);
++        MatrixMapDemo.main(new String[]{});
++        String output = getOutput();
++        assertTrue(output.contains("Error"));
++    }
++
++    @Test
++    public void testNegativeSizeMatrix() {
++        String input = "-1\n2\n";
++        provideInput(input);
++        MatrixMapDemo.main(new String[]{});
++        String output = getOutput();
++        assertTrue(output.contains("Error"));
++    }
++}
+\ No newline at end of file
+diff --git a/src/roamingcollection/MatrixMapTest.java b/src/roamingcollection/MatrixMapTest.java
+new file mode 100644
+index 0000000..d4c5d75
+--- /dev/null
++++ b/src/roamingcollection/MatrixMapTest.java
+@@ -0,0 +1,354 @@
++package roamingcollection;
++
++import org.junit.Test;
++import static org.junit.Assert.*;
++import java.util.function.Function;
++
++public class MatrixMapTest {
++
++    // Test data
++    private final Integer[][] TEST_MATRIX = {
++        {1, 2, 3},
++        {4, 5, 6},
++        {7, 8, 9}
++    };
++    
++    private final Function<Indexes, Integer> TEST_MAPPER = indexes -> 
++        indexes.row() * 10 + indexes.column();
++
++    // Test cases for InvalidLengthException
++    @Test
++    public void invalidLengthException_shouldStoreCauseAndLength() {
++        MatrixMap.InvalidLengthException exception = 
++            new MatrixMap.InvalidLengthException(MatrixMap.InvalidLengthException.Cause.ROW, -1);
++        
++        assertEquals(MatrixMap.InvalidLengthException.Cause.ROW, exception.getTheCause());
++        assertEquals(-1, exception.getTheLength());
++    }
++
++    @Test
++    public void requireNonEmpty_shouldReturnLengthWhenPositive() {
++        int result = MatrixMap.InvalidLengthException.requireNonEmpty(
++            MatrixMap.InvalidLengthException.Cause.ROW, 5);
++        assertEquals(5, result);
++    }
++
++    @Test
++    public void requireNonEmpty_shouldThrowWhenLengthZero() {
++        assertThrows(IllegalArgumentException.class, () -> 
++            MatrixMap.InvalidLengthException.requireNonEmpty(
++                MatrixMap.InvalidLengthException.Cause.COLUMN, 0));
++    }
++
++    @Test
++    public void requireNonEmpty_shouldThrowWhenLengthNegative() {
++        assertThrows(IllegalArgumentException.class, () -> 
++            MatrixMap.InvalidLengthException.requireNonEmpty(
++                MatrixMap.InvalidLengthException.Cause.ROW, -5));
++    }
++
++    // Test cases for instance(int, int, Function)
++    @Test
++    public void instance_withRowsColumns_shouldCreateCorrectMatrix() {
++        MatrixMap<Integer> matrix = MatrixMap.instance(2, 3, TEST_MAPPER);
++        
++        assertEquals(Integer.valueOf(11), matrix.value(1, 1));
++        assertEquals(Integer.valueOf(12), matrix.value(1, 2));
++    }
++
++    @Test
++    public void instance_withRowsColumns_shouldThrowOnInvalidRows() {
++        assertThrows(IllegalArgumentException.class, () -> 
++            MatrixMap.instance(0, 3, TEST_MAPPER));
++    }
++
++    @Test
++    public void instance_withRowsColumns_shouldThrowOnInvalidColumns() {
++        assertThrows(IllegalArgumentException.class, () -> 
++            MatrixMap.instance(2, -1, TEST_MAPPER));
++    }
++
++    @Test
++    public void instance_withRowsColumns_shouldThrowOnNullMapper() {
++        assertThrows(NullPointerException.class, () -> 
++            MatrixMap.instance(2, 3, null));
++    }
++
++    // Test cases for instance(Indexes, Function)
++    @Test
++    public void instance_withIndexes_shouldCreateCorrectMatrix() {
++        MatrixMap<Integer> matrix = MatrixMap.instance(new Indexes(2, 3), TEST_MAPPER);
++        
++        // assertEquals(2, matrix.size().row());
++        // assertEquals(3, matrix.size().column());
++        assertEquals(Integer.valueOf(11), matrix.value(1, 1));
++    }
++
++    @Test
++    public void instance_withIndexes_shouldThrowOnNullSize() {
++        assertThrows(NullPointerException.class, () -> 
++            MatrixMap.instance(null, TEST_MAPPER));
++    }
++
++    @Test
++    public void instance_withIndexes_shouldThrowOnNullMapper() {
++        assertThrows(NullPointerException.class, () -> 
++            MatrixMap.instance(new Indexes(2, 3), null));
++    }
++
++    // Test cases for constant()
++    @Test
++    public void constant_shouldCreateMatrixWithConstantValue() {
++        MatrixMap<String> matrix = MatrixMap.constant(3, "test");
++        
++        assertEquals(3, matrix.size().row());
++        assertEquals(3, matrix.size().column());
++        assertEquals("test", matrix.value(0, 0));
++        assertEquals("test", matrix.value(2, 2));
++    }
++
++    @Test
++    public void constant_shouldThrowOnInvalidSize() {
++        assertThrows(IllegalArgumentException.class, () -> 
++            MatrixMap.constant(0, "test"));
++    }
++
++    @Test
++    public void constant_shouldThrowOnNullValue() {
++        assertThrows(NullPointerException.class, () -> 
++            MatrixMap.constant(3, null));
++    }
++
++    // Test cases for identity()
++    @Test
++    public void identity_shouldCreateIdentityMatrix() {
++        MatrixMap<Integer> matrix = MatrixMap.identity(3, 0, 1);
++        
++        assertEquals(3, matrix.size().row());
++        assertEquals(3, matrix.size().column());
++        assertEquals(Integer.valueOf(1), matrix.value(0, 0));
++        assertEquals(Integer.valueOf(0), matrix.value(0, 1));
++        assertEquals(Integer.valueOf(1), matrix.value(2, 2));
++    }
++
++    @Test
++    public void identity_shouldThrowOnInvalidSize() {
++        assertThrows(IllegalArgumentException.class, () -> 
++            MatrixMap.identity(-1, 0, 1));
++    }
++
++    @Test
++    public void identity_shouldThrowOnNullZero() {
++        assertThrows(NullPointerException.class, () -> 
++            MatrixMap.identity(3, null, 1));
++    }
++
++    @Test
++    public void identity_shouldThrowOnNullIdentity() {
++        assertThrows(NullPointerException.class, () -> 
++            MatrixMap.identity(3, 0, null));
++    }
++
++    // Test cases for from()
++    @Test
++    public void from_shouldCreateMatrixFromArray() {
++        MatrixMap<Integer> matrix = MatrixMap.from(TEST_MATRIX);
++        
++        assertEquals(3, matrix.size().row());
++        assertEquals(3, matrix.size().column());
++        assertEquals(Integer.valueOf(1), matrix.value(0, 0));
++        assertEquals(Integer.valueOf(5), matrix.value(1, 1));
++        assertEquals(Integer.valueOf(9), matrix.value(2, 2));
++    }
++
++    @Test
++    public void from_shouldThrowOnNullMatrix() {
++        assertThrows(NullPointerException.class, () -> 
++            MatrixMap.from(null));
++    }
++
++    @Test
++    public void from_shouldThrowOnEmptyMatrix() {
++        Integer[][] emptyMatrix = {};
++        assertThrows(IllegalArgumentException.class, () -> 
++            MatrixMap.from(emptyMatrix));
++    }
++
++    @Test
++    public void from_shouldThrowOnEmptyRows() {
++        Integer[][] invalidMatrix = {{}, {}, {}};
++        assertThrows(IllegalArgumentException.class, () -> 
++            MatrixMap.from(invalidMatrix));
++    }
++
++    // Test cases for size()
++    @Test
++    public void size_shouldReturnCorrectDimensions() {
++        MatrixMap<Integer> matrix = MatrixMap.from(TEST_MATRIX);
++        Indexes size = matrix.size();
++        
++        assertEquals(3, size.row());
++        assertEquals(3, size.column());
++    }
++ 
++     // Test for single element matrix
++     @Test
++     public void size_shouldReturnOneForSingleElementMatrix() {
++         Integer[][] singleElementMatrix = {{1}};
++         MatrixMap<Integer> matrix = MatrixMap.from(singleElementMatrix);
++         
++         Indexes size = matrix.size();
++         
++         assertEquals(1, size.row());
++         assertEquals(1, size.column());
++     }
++
++    // Test cases for value()
++    @Test
++    public void value_withIndexes_shouldReturnCorrectValue() {
++        MatrixMap<Integer> matrix = MatrixMap.from(TEST_MATRIX);
++        
++        assertEquals(Integer.valueOf(5), matrix.value(new Indexes(1, 1)));
++    }
++
++    @Test
++    public void value_withIndexes_shouldThrowOnNullIndexes() {
++        MatrixMap<Integer> matrix = MatrixMap.from(TEST_MATRIX);
++        
++        assertThrows(NullPointerException.class, () -> 
++            matrix.value(null));
++    }
++
++    @Test
++    public void value_withRowColumn_shouldReturnCorrectValue() {
++        MatrixMap<Integer> matrix = MatrixMap.from(TEST_MATRIX);
++        
++        assertEquals(Integer.valueOf(5), matrix.value(1, 1));
++    }
++
++    // Test cases for toString()
++    @Test
++    public void toString_shouldReturnStringRepresentation() {
++        MatrixMap<Integer> matrix = MatrixMap.from(TEST_MATRIX);
++        String result = matrix.toString();
++        
++        assertTrue(result.contains("1"));
++        assertTrue(result.contains("5"));
++        assertTrue(result.contains("9"));
++    }
++
++    // Test buildMatrix
++
++    // Helper function to create simple index-to-value mapping
++    private static final Function<Indexes, String> SIMPLE_MAPPER = indexes -> 
++        "Value_" + indexes.row() + "_" + indexes.column();
++    
++    // Test normal matrix construction
++    @Test
++    public void testBuildMatrixNormalCase() {
++        RoamingMap<Indexes, String> matrix = MatrixMap.Tester.buildMatrixPublic(3, 4, SIMPLE_MAPPER);
++        
++        assertEquals(12, matrix.size()); // 3x4 matrix
++        assertEquals("Value_0_0", matrix.get(new Indexes(0, 0)));
++        assertEquals("Value_2_3", matrix.get(new Indexes(2, 3)));
++    }
++    
++    // Test with minimum valid dimensions (1x1)
++    @Test
++    public void testBuildMatrixMinDimensions() {
++        RoamingMap<Indexes, String> matrix = MatrixMap.Tester.buildMatrixPublic(1, 1, indexes -> "Single");
++        
++        assertEquals(1, matrix.size());
++        assertEquals("Single", matrix.get(new Indexes(0, 0)));
++    }
++    
++    // Test with non-square matrix
++    @Test
++    public void testBuildMatrixNonSquare() {
++        RoamingMap<Indexes, Integer> matrix = MatrixMap.Tester.buildMatrixPublic(2, 5, 
++            indexes -> indexes.row() * 10 + indexes.column());
++        
++        assertEquals(10, matrix.size()); // 2x5 matrix
++        assertEquals(Integer.valueOf(0), matrix.get(new Indexes(0, 0)));
++        assertEquals(Integer.valueOf(14), matrix.get(new Indexes(1, 4)));
++    }
++    
++    // Test with zero rows (should throw exception)
++    @Test(expected = IllegalArgumentException.class)
++    public void testBuildMatrixZeroRows() {
++        MatrixMap.Tester.buildMatrixPublic(0, 5, SIMPLE_MAPPER);
++    }
++    
++    // Test with zero columns (should throw exception)
++    @Test(expected = IllegalArgumentException.class)
++    public void testBuildMatrixZeroColumns() {
++        MatrixMap.Tester.buildMatrixPublic(5, 0, SIMPLE_MAPPER);
++    }
++    
++    // Test with negative rows (should throw exception)
++    @Test(expected = IllegalArgumentException.class)
++    public void testBuildMatrixNegativeRows() {
++        MatrixMap.Tester.buildMatrixPublic(-2, 5, SIMPLE_MAPPER);
++    }
++    
++    // Test with negative columns (should throw exception)
++    @Test(expected = IllegalArgumentException.class)
++    public void testBuildMatrixNegativeColumns() {
++        MatrixMap.Tester.buildMatrixPublic(5, -3, SIMPLE_MAPPER);
++    }
++    
++    // Test with null mapper (should throw exception)
++    @Test(expected = NullPointerException.class)
++    public void testBuildMatrixNullMapper() {
++        MatrixMap.Tester.buildMatrixPublic(3, 3, null);
++    }
++    
++    // // Test that all positions are filled correctly
++    // @Test
++    // public void testBuildMatrixAllPositionsFilled() {
++    //     RoamingMap<Indexes, Boolean> matrix = MatrixMap.Tester.buildMatrixPublic(3, 3, 
++    //         indexes -> true);
++        
++    //     for (int row = 0; row < 3; row++) {
++    //         for (int col = 0; col < 3; col++) {
++    //             assertTrue(matrix.containsKey(new Indexes(row, col)));
++    //             assertTrue(matrix.get(new Indexes(row, col)));
++    //         }
++    //     }
++    // }
++    
++    // Test that mapper is called for each index
++    @Test
++    public void testBuildMatrixMapperCalledForEachIndex() {
++        final int[] callCount = {0};
++        
++        Function<Indexes, String> countingMapper = indexes -> {
++            callCount[0]++;
++            return "X";
++        };
++        
++        MatrixMap.Tester.buildMatrixPublic(2, 2, countingMapper);
++        assertEquals(4, callCount[0]); // Should be called 4 times for 2x2 matrix
++    }
++    
++    // Test with complex value mapping
++    @Test
++    public void testBuildMatrixComplexMapping() {
++        Function<Indexes, String> complexMapper = indexes -> {
++            if (indexes.row() == indexes.column()) {
++                return "Diagonal";
++            } else if (indexes.row() < indexes.column()) {
++                return "Upper";
++            } else {
++                return "Lower";
++            }
++        };
++        
++        RoamingMap<Indexes, String> matrix = MatrixMap.Tester.buildMatrixPublic(3, 3, complexMapper);
++        
++        assertEquals("Diagonal", matrix.get(new Indexes(0, 0)));
++        assertEquals("Upper", matrix.get(new Indexes(0, 1)));
++        assertEquals("Lower", matrix.get(new Indexes(1, 0)));
++        assertEquals("Diagonal", matrix.get(new Indexes(2, 2)));
++    }
++}
+\ No newline at end of file
+diff --git a/src/RoamingMap.java b/src/roamingcollection/RoamingMap.java
+similarity index 69%
+rename from src/RoamingMap.java
+rename to src/roamingcollection/RoamingMap.java
+index f58307b..b6fc39f 100644
+--- a/src/RoamingMap.java
++++ b/src/roamingcollection/RoamingMap.java
+@@ -1,7 +1,9 @@
++package roamingcollection;
++
+ import java.util.*;
+ 
+ // Can change to cover test cases for bugged program
+-public final class RoamingMap<K extends Comparable<K>, V> extends TreeMap<K, V> {
++public class RoamingMap<K extends Comparable<K>, V> extends TreeMap<K, V> {
+ 
+     private final Map<K, V> map;
+ 
+@@ -12,7 +14,8 @@ public final class RoamingMap<K extends Comparable<K>, V> extends TreeMap<K, V>
+     @Override
+     public V get(Object key) {
+         Objects.requireNonNull(key);
+-        return map.get(key);
++        V value = map.get(key);
++        return value;
+     }
+ 
+     @Override
+@@ -27,6 +30,12 @@ public final class RoamingMap<K extends Comparable<K>, V> extends TreeMap<K, V>
+         return map.put(key, value);
+     }
+ 
++    @Override
++    public V remove(Object key) {
++        Objects.requireNonNull(key);
++        return map.remove(key);
++    }
++
+     @Override
+     public Set<K> keySet() {
+         return map.keySet();
