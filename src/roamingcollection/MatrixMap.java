@@ -96,7 +96,6 @@ public final class MatrixMap<T> {
         return new MatrixMap<>(matrix);
     }
 
-    // TODO test this
     /**
      * Returns the MatrixMap instance with matrix that has size of size's row x size's column and value determined by valueMapper
      * @param size the indexes with row and column as matrix's number of rows and number of columns respectively
@@ -111,7 +110,6 @@ public final class MatrixMap<T> {
         return new MatrixMap<>(matrix);
     }
 
-    // TODO test this
     /**
      * Returns the MatrixMap instance with matrix that has size defined by input size and all values being the input value
      * @param size the size to define the matrix's size
@@ -124,7 +122,6 @@ public final class MatrixMap<T> {
         return instance(size, size, indexes -> value);
     }
 
-    // TODO test this
     /**
      * Returns the Matrix instance with matrix that has size defined by input size, all values in diagonal indexes as identity, all other values as zero
      * @param size the size to define the matrix's size
@@ -136,10 +133,9 @@ public final class MatrixMap<T> {
     public static <S> MatrixMap<S> identity(int size, S zero, S identity) {
         Objects.requireNonNull(zero);
         Objects.requireNonNull(identity);
-        return instance(size, size, indexes -> (!indexes.areDiagonal() ? identity : zero));
+        return instance(size, size, indexes -> (indexes.areDiagonal() ? identity : zero));
     }
 
-    // TODO test this
     /**
      * Returns MatrixMap instance with matrix that has corresponding values in input matrix
      * @param matrix the input matrix used to create the MatrixMap instance with matrix that has corresponding values
@@ -153,13 +149,15 @@ public final class MatrixMap<T> {
         return instance(rows, columns, indexes -> indexes.value(matrix));
     }
 
-    // TODO test this
     /**
      * Returns the indexes with row and column as number of rows and number of columns of the matrix respectively
      * @return the indexes with row and column as number of rows and number of columns of the matrix respectively
      */
     public Indexes size() {
         Iterator<Indexes> iterator = Barricade.correctKeySet(matrix).iterator();
+        if (!iterator.hasNext()) {
+            return new Indexes(0, 0);
+        }
         Indexes size = iterator.next();
         while(iterator.hasNext()) {
             Indexes currentIndex = iterator.next();
@@ -167,8 +165,6 @@ public final class MatrixMap<T> {
         }
         return new Indexes(size.row() + 1, size.column() + 1);
     }
-
-    // TODO test this
     /**
      * Returns the String representation of the matrix
      * @return the String representation of the matrix
@@ -178,7 +174,6 @@ public final class MatrixMap<T> {
         return Barricade.correctStringRepresentation(matrix);
     }
 
-    // TODO test this
     /**
      * Returns the value corresponding to the input indexes
      * @param indexes the input indexes used to find the corresponding value
@@ -189,7 +184,6 @@ public final class MatrixMap<T> {
         return Barricade.getWithStateVar(matrix, indexes).value();
     }
 
-    // TODO test this
     /**
      * Returns the value corresponding to the indexes with input row and column
      * @param row the row of the indexes

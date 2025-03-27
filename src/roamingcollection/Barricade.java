@@ -87,6 +87,7 @@ public class Barricade {
         Objects.requireNonNull(value);
 
         Map<K, V> copy = new TreeMap<>();
+        copy.putAll(roamingMap);
 
         // Use the TreeMap put method
         copy.put(key, value);
@@ -107,6 +108,10 @@ public class Barricade {
         if (Objects.equals(updatedValue, value) && Objects.equals(prevRoamingSet, newRoamingSet)) {
             return new StateRecoveryOptional<>(lastValue, null);
         } else {
+            logger.log(Level.INFO, updatedValue.toString());
+            logger.log(Level.INFO, value.toString());
+            logger.log(Level.INFO, prevRoamingSet.toString());
+            logger.log(Level.INFO, newRoamingSet.toString());
             throw new RuntimeException("put method of RoamingMap operated incorrectly");
         }
     }
