@@ -131,6 +131,9 @@ public final class MatrixMap<T> {
     public static <S> MatrixMap<S> identity(int size, S zero, S identity) {
         Objects.requireNonNull(zero);
         Objects.requireNonNull(identity);
+        if (size <= 0) {
+            throw new IllegalArgumentException("Matrix size must be positive");
+        }
         return instance(size, size, indexes -> (indexes.areDiagonal() ? identity : zero));
     }
 
@@ -142,8 +145,8 @@ public final class MatrixMap<T> {
      */
     public static <S> MatrixMap<S> from(S[][] matrix) {
         Objects.requireNonNull(matrix);
-        int columns = InvalidLengthException.requireNonEmpty(InvalidLengthException.Cause.COLUMN, matrix.length);
-        int rows = InvalidLengthException.requireNonEmpty(InvalidLengthException.Cause.ROW, matrix[0].length);
+        int rows = InvalidLengthException.requireNonEmpty(InvalidLengthException.Cause.COLUMN, matrix.length);
+        int columns = InvalidLengthException.requireNonEmpty(InvalidLengthException.Cause.ROW, matrix[0].length);
         return instance(rows, columns, indexes -> indexes.value(matrix));
     }
 
@@ -156,7 +159,7 @@ public final class MatrixMap<T> {
         Indexes size = iterator.next();
         while(iterator.hasNext()) {
             Indexes currentIndex = iterator.next();
-            size = (size.compareTo(currentIndex) < 0) ? iterator.next() : currentIndex;
+            size = (size.compareTo(currentIndex) < 0) ? currentIndex : currentIndex;
         }
         return new Indexes(size.row() + 1, size.column() + 1);
     }
